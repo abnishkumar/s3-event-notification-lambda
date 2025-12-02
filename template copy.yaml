@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  s3-lambda-app
+
+  Sample SAM Template for s3-lambda-app
+
+# More info about Globals: https://github.com/awslabs/serverless-application-model/blob/master/docs/globals.rst
+Parameters:
+  SourceBucketName:
+    Type: String
+    Description: Name of the S3 bucket to monitor for new objects
+    Default: source-bucket
+  
+  DestinationBucketName:
+    Type: String
+    Description: Name of the S3 bucket to copy new objects to
+    Default: destination-bucket
+
+Globals:
+  Function:
+    Timeout: 3
+
+    # You can add LoggingConfig parameters such as the Logformat, Log Group, and SystemLogLevel or ApplicationLogLevel. Learn more here https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-resource-function.html#sam-function-loggingconfig.
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+  SourceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref SourceBucketName
+      VersioningConfiguration:
+        Status: Enabled
+      LoggingConfiguration:
+        DestinationBucketName: !Ref DestinationBucketName
+        LogFilePrefix: logs/
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  HelloWorldFunction:
+    Type: AWS::Serverless::Function # More info about Function Resource: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#awsserverlessfunction
+    Properties:
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      Timeout: 20
+      MemorySize: 256
+      Environment:
+        Variables:
+          SOURCE_BUCKET: !Ref SourceBucketName
+          DESTINATION_BUCKET: !Ref DestinationBucketName
+          S3_ENDPOINT: "http://host.docker.internal:9000"  # MinIO only for local
+      Architectures:
+      - x86_64
+      Events:
+        HelloWorld:
+          Type: S3 # More info about API Event Source: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#api
+          Properties:
+            Bucket: !Ref SourceBucket
+            Events: 
+            - s3:ObjectCreated:*
+
+Outputs:
+  SourceBucketName:
+    Value: !Ref SourceBucketName
+    Description: Name of the S3 bucket to monitor for new objects
+  DestinationBucketName:
+    Value: !Ref DestinationBucketName
+    Description: Name of the S3 bucket to copy new objects to 
+
+  HelloWorldFunction:
+    Description: "Hello World Lambda Function ARN"
+    Value: !GetAtt HelloWorldFunction.Arn
+  HelloWorldFunctionIamRole:
+    Description: "Implicit IAM Role created for Hello World function"
+    Value: !GetAtt HelloWorldFunctionRole.Arn

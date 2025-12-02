@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: s3-lambda-app without bucket creation
+
+Parameters:
+  SourceBucketName:
+    Type: String
+    Description: Name of existing source bucket
+
+  DestinationBucketName:
+    Type: String
+    Description: Name of existing destination bucket
+
+Globals:
+  Function:
+    Timeout: 3
+    LoggingConfig:
+      LogFormat: JSON
+
+Resources:
+
+  HelloWorldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/
+      Handler: app.lambda_handler
+      Runtime: python3.13
+      Timeout: 20
+      MemorySize: 256
+      Environment:
+        Variables:
+          SOURCE_BUCKET: !Ref SourceBucketName
+          DESTINATION_BUCKET: !Ref DestinationBucketName
+          S3_ENDPOINT: "http://host.docker.internal:9000"
+      Architectures:
+        - x86_64
+      Policies:
+        - S3FullAccess   # OR use your existing IAM Managed Policy ARN
